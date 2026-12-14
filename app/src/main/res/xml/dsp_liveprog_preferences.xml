@@ -2,11 +2,17 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
-        android:key="apo_enable"
+        android:key="@string/key_liveprog_enable"
         android:disableDependentsState="false"
-        android:title="SupraAPO"
+        android:title="@string/liveprog_enable"
         android:icon="@drawable/ic_baseline_code_tags_24dp"
         app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:key="apo_enable"
+            android:title="SupraAPO"
+            android:summary="تشغيل إعدادات Equalizer APO"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false"/>
         <EditTextPreference
             android:key="apo_config"
             android:title="Equalizer APO config"
@@ -14,13 +20,6 @@
             android:dialogTitle="SupraAPO config.txt"
             android:defaultValue="Preamp: -6 dB&#10;Filter 1: ON PK Fc 60 Hz Gain 4.0 dB Q 1.0&#10;Filter 2: ON PK Fc 250 Hz Gain -2.0 dB Q 1.4&#10;Filter 3: ON HS Fc 8000 Hz Gain 3.0 dB Q 0.7"
             app:iconSpaceReserved="false"/>
-    </me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup>
-    <me.timschneeberger.rootlessjamesdsp.preference.SwitchPreferenceGroup
-        android:key="@string/key_liveprog_enable"
-        android:disableDependentsState="false"
-        android:title="@string/liveprog_enable"
-        android:icon="@drawable/ic_baseline_code_tags_24dp"
-        app:iconSpaceReserved="false">
         <me.timschneeberger.rootlessjamesdsp.preference.FileLibraryPreference
             android:title="@string/liveprog_file"
             android:key="@string/key_liveprog_file"
