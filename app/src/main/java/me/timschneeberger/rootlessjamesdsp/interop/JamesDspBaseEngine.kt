@@ -139,7 +139,8 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                     Constants.PREF_TUBE -> setVacuumTube(tubeEnabled, tubeDrive)
                     Constants.PREF_DDC -> setVdc(ddcEnabled, ddcFile)
                     Constants.PREF_LIVEPROG -> run { val apoPath = me.timschneeberger.rootlessjamesdsp.apo.ApoBridge.prepare(context, sampleRate); if (apoPath != null) setLiveprog(true, apoPath) else setLiveprog(liveProgEnabled, liveprogFile) }
-                    .resolve(
+                    Constants.PREF_CONVOLVER -> {
+                        val mappedFile = ConvolverSampleRateFiles.resolve(
                             convolverSampleRateFiles,
                             sampleRate.toInt(),
                             convolverFile,
@@ -216,7 +217,6 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         val path = FileLibraryPreference.createFullPathCompat(context, impulseResponsePath)
         val targetSampleRate = sampleRate.toInt()
 
-        // Handle disabled state before everything else
         if(!enable || !File(path).exists() || File(path).isDirectory) {
             setConvolverInternal(false, FloatArray(0), 0, 0, 0, targetSampleRate)
             return true
@@ -259,7 +259,6 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             return false
         }
 
-        // check frame count
         if(info[1] == 0) {
             Timber.e("setConvolver: IR has no frames")
             setConvolverInternal(false, FloatArray(0), 0, 0, 0, targetSampleRate)
@@ -267,7 +266,6 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             return false
         }
 
-        // check if advSetting was invalid
         if(info[3] == 0) {
             Timber.w("setConvolver: advSetting was invalid")
             callbacks?.onConvolverParseError(ProcessorMessage.ConvolverErrorCode.AdvParamsInvalid)
@@ -278,7 +276,6 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
 
     fun setGraphicEq(enable: Boolean, bands: String): Boolean
     {
-        // Sanity check
         if(!bands.contains("GraphicEQ:", true)) {
             Timber.e("setGraphicEq: malformed string")
             setGraphicEqInternal(false, "")
@@ -293,7 +290,6 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         peqEnabled: Boolean, peqBandsStr: String,
         peqPreamp: Float = 0f
     ): Boolean {
-        // Parse PEQ bands and compute biquad magnitude response at 512 points
         val peqBands = ParametricEqBandList()
         peqBands.deserialize(peqBandsStr)
         val hasPeqBands = peqEnabled && peqBands.isNotEmpty()
@@ -306,19 +302,15 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
             return setGraphicEqInternal(false, "")
         }
 
-        // Apply preamp offset to PEQ response
         val preampOffset = if (hasPeqBands) peqPreamp.toDouble() else 0.0
 
         if (peqResponse != null && geqEnabled && geqBands.contains("GraphicEQ:", true)) {
-            // Both PEQ and GEQ enabled: merge magnitudes
             val combined = mergeGeqWithPeq(geqBands, peqResponse, preampOffset)
             return setGraphicEqInternal(true, combined)
         } else if (peqResponse != null) {
-            // Only PEQ enabled
             val peqString = BiquadUtils.toGraphicEqString(peqResponse, preampOffset)
             return setGraphicEqInternal(true, peqString)
         } else if (geqEnabled) {
-            // Only GEQ enabled
             return setGraphicEq(geqEnabled, geqBands)
         }
 
@@ -330,7 +322,6 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         peqResponse: List<Pair<Double, Double>>,
         preampOffset: Double = 0.0
     ): String {
-        // Parse GEQ nodes from "GraphicEQ: f1 g1; f2 g2; ..." string
         val geqNodes = mutableListOf<Pair<Double, Double>>()
         val content = geqBands.replace("GraphicEQ:", "").trim()
         content.split(";").map { it.trim() }.filter { it.isNotBlank() }.forEach { s ->
@@ -343,7 +334,6 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         }
         geqNodes.sortBy { it.first }
 
-        // For each PEQ sample point, interpolate GEQ gain (log-linear) and sum
         val sb = StringBuilder("GraphicEQ: ")
         for ((peqFreq, peqGain) in peqResponse) {
             val geqGain = interpolateGeq(geqNodes, peqFreq)
@@ -358,7 +348,6 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
         if (freq <= nodes.first().first) return nodes.first().second
         if (freq >= nodes.last().first) return nodes.last().second
 
-        // Find surrounding nodes and do log-linear interpolation
         for (i in 0 until nodes.size - 1) {
             val (f0, g0) = nodes[i]
             val (f1, g1) = nodes[i + 1]
@@ -392,13 +381,10 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
     private fun safeFileReader(path: String) =
         try { FileReader(path) }
         catch (ex: FileNotFoundException) {
-            /* Exception may occur when old presets created with version <1.4.3 are swapped
-               between root, rootless, debug, or release builds due to path name differences. */
             Timber.w(ex)
             null
         }
 
-    // Effect config
     abstract fun setOutputControl(threshold: Float, release: Float, postGain: Float): Boolean
     abstract fun setReverb(enable: Boolean, preset: Int): Boolean
     abstract fun setCrossfeed(enable: Boolean, mode: Int): Boolean
@@ -421,11 +407,9 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
     protected abstract fun setGraphicEqInternal(enable: Boolean, bands: String): Boolean
     protected abstract fun setLiveprogInternal(enable: Boolean, name: String, script: String): Boolean
 
-    // Feature support
     abstract fun supportsEelVmAccess(): Boolean
     abstract fun supportsCustomCrossfeed(): Boolean
 
-    // EEL VM utilities
     abstract fun enumerateEelVariables(): ArrayList<EelVmVariable>
     abstract fun manipulateEelVariable(name: String, value: Float): Boolean
     abstract fun freezeLiveprogExecution(freeze: Boolean)
