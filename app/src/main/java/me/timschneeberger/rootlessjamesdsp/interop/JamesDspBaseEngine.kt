@@ -138,9 +138,8 @@ abstract class JamesDspBaseEngine(val context: Context, val callbacks: JamesDspW
                     Constants.PREF_CROSSFEED -> setCrossfeed(crossfeedEnabled, crossfeedMode)
                     Constants.PREF_TUBE -> setVacuumTube(tubeEnabled, tubeDrive)
                     Constants.PREF_DDC -> setVdc(ddcEnabled, ddcFile)
-                    Constants.PREF_LIVEPROG -> setLiveprog(liveProgEnabled, liveprogFile)
-                    Constants.PREF_CONVOLVER -> {
-                        val mappedFile = ConvolverSampleRateFiles.resolve(
+                    Constants.PREF_LIVEPROG -> run { val apoPath = me.timschneeberger.rootlessjamesdsp.apo.ApoBridge.prepare(context, sampleRate); if (apoPath != null) setLiveprog(true, apoPath) else setLiveprog(liveProgEnabled, liveprogFile) }
+                    .resolve(
                             convolverSampleRateFiles,
                             sampleRate.toInt(),
                             convolverFile,
